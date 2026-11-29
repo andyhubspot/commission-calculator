@@ -1,0 +1,760 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deal Intake — Pipeline Forms</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper:#EDEFEC; --panel:#FAFAF9; --ink:#1A211F; --ink2:#5C6763;
+    --rule:#CBD1CC; --rule-hi:#A6AEA8; --mark:#F2B705; --slate:#2F3D3A;
+    --sans:"IBM Plex Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;
+    --mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1080px;margin:0 auto;padding:0 24px 150px}
+
+  .placard{padding:42px 0 0}
+  .placard h1{font-size:clamp(28px,5vw,44px);font-weight:700;letter-spacing:-0.025em;line-height:1.03;margin:0 0 10px;max-width:16ch}
+  .placard p{margin:0;max-width:64ch;color:var(--ink2)}
+  .meta{display:flex;flex-wrap:wrap;gap:24px;margin:26px 0 0;padding:16px 0 18px;border-top:3px solid var(--mark);border-bottom:1px solid var(--rule)}
+  .meta label{display:block;font-size:12.5px;color:var(--ink2);margin-bottom:3px}
+  .meta input{font-family:var(--mono);font-size:14px;color:var(--ink);background:transparent;border:0;border-bottom:1px solid var(--rule-hi);padding:3px 2px;width:185px}
+  .meta input:focus{outline:none;border-bottom:2px solid var(--mark)}
+
+  .picker{margin:32px 0 0}
+  .picker > h2{font-size:17px;font-weight:600;margin:0 0 13px;letter-spacing:-0.01em}
+  .tracks{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+  .track{position:relative;text-align:left;cursor:pointer;background:var(--panel);color:var(--ink);border:1px solid var(--rule);border-left:5px solid var(--rule);border-radius:2px;padding:13px 13px 14px;font-family:inherit;font-size:14px;transition:border-color .12s,background .12s}
+  .track:hover{border-color:var(--rule-hi);border-left-color:var(--rule-hi)}
+  .track .tname{font-weight:600;display:block;line-height:1.25;letter-spacing:-0.01em}
+  .track .tsub{display:block;margin-top:5px;font-size:12px;color:var(--ink2);line-height:1.35}
+  .track[aria-pressed="true"]{background:var(--slate);border-color:var(--slate);border-left-color:var(--mark);color:#F3F5F2}
+  .track[aria-pressed="true"] .tsub{color:#B9C4BF}
+  .track:focus-visible{outline:2px solid var(--slate);outline-offset:3px}
+
+  .empty{margin:52px 0;padding:38px 0;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);color:var(--ink2);max-width:62ch}
+
+  .form{margin-top:42px}
+  .sec{margin:0 0 38px}
+  .sec > h3{font-size:13.5px;font-weight:600;margin:0 0 4px;letter-spacing:.01em}
+  .sec > .sdesc{margin:0 0 15px;font-size:13px;color:var(--ink2);max-width:72ch}
+  .sec .bar{height:2px;background:var(--ink);width:34px;margin:0 0 13px}
+  .sec.mapped .bar{background:var(--mark);width:60px;height:3px}
+  .grid{display:grid;grid-template-columns:repeat(6,1fr);gap:21px 26px}
+  .f{grid-column:span 6;min-width:0}
+  .f.half{grid-column:span 3}
+  .f.third{grid-column:span 2}
+  .f > label,.f .flabel{display:block;font-size:13px;font-weight:500;margin-bottom:5px;line-height:1.35}
+  .f .hint{display:block;font-weight:400;color:var(--ink2);font-size:12px;margin-top:2px}
+  .f .warn{display:block;font-weight:400;color:#9A6B00;font-size:12px;margin-top:2px}
+  .hsname{font-family:var(--mono);font-size:10.5px;color:#7A857F;font-weight:400;background:#E3E7E3;padding:1px 5px;border-radius:2px;margin-left:6px;white-space:nowrap}
+  body.hidehs .hsname{display:none}
+  .f input[type=text],.f input[type=date],.f select,.f textarea{width:100%;font-family:var(--sans);font-size:14.5px;color:var(--ink);background:transparent;border:0;border-bottom:1px solid var(--rule-hi);padding:6px 2px;border-radius:0}
+  .f input.num{font-family:var(--mono)}
+  .f select{border:1px solid var(--rule-hi);background:var(--panel);padding:7px 8px;border-radius:2px;appearance:none;
+    background-image:linear-gradient(45deg,transparent 50%,var(--ink2) 50%),linear-gradient(135deg,var(--ink2) 50%,transparent 50%);
+    background-position:calc(100% - 15px) 15px,calc(100% - 10px) 15px;background-size:5px 5px,5px 5px;background-repeat:no-repeat}
+  .f textarea{border:1px solid var(--rule-hi);background:var(--panel);padding:9px 10px;border-radius:2px;min-height:72px;resize:vertical;line-height:1.5}
+  .f input:focus,.f textarea:focus,.f select:focus{outline:none;border-color:var(--slate);box-shadow:inset 0 -2px 0 var(--mark)}
+  .f select:focus,.f textarea:focus{box-shadow:0 0 0 2px var(--mark)}
+  .opts{display:flex;flex-wrap:wrap;gap:7px;margin-top:2px}
+  .opt{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--rule-hi);border-radius:2px;background:var(--panel);padding:5px 10px;font-size:13px;cursor:pointer;user-select:none;line-height:1.3}
+  .opt input{margin:0;accent-color:var(--slate)}
+  .opt:has(input:checked){background:var(--slate);border-color:var(--slate);color:#F3F5F2}
+  .opt:has(input:focus-visible){outline:2px solid var(--mark);outline-offset:2px}
+
+  .bar-fixed{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--slate);color:#F3F5F2;border-top:3px solid var(--mark)}
+  .bar-in{max-width:1080px;margin:0 auto;padding:11px 24px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  .count{font-family:var(--mono);font-size:13px;color:#DCE3DF;margin-right:auto}
+  .count b{color:#fff;font-weight:500}
+  .btn{font-family:inherit;font-size:13.5px;font-weight:500;cursor:pointer;padding:8px 13px;border-radius:2px;border:1px solid #7C8B86;background:transparent;color:#F3F5F2}
+  .btn:hover{border-color:#F3F5F2}
+  .btn.primary{background:var(--mark);border-color:var(--mark);color:#1A211F}
+  .btn.primary:hover{background:#FFC61A;border-color:#FFC61A}
+  .btn:focus-visible{outline:2px solid var(--mark);outline-offset:2px}
+  .btn.ghost{border-color:transparent;color:#B9C4BF}
+  .btn.ghost:hover{color:#F3F5F2;border-color:#7C8B86}
+
+  #printview{display:none}
+
+  @media (max-width:900px){.tracks{grid-template-columns:repeat(2,1fr)}.f.third{grid-column:span 3}}
+  @media (max-width:620px){.wrap{padding:0 16px 160px}.tracks{grid-template-columns:1fr}.f,.f.half,.f.third{grid-column:span 6}.count{width:100%;margin-bottom:4px}}
+  @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+  @media print{
+    @page{margin:0.5in}
+    body{background:#fff;color:#000}
+    .placard,.picker,.form,.bar-fixed,.empty{display:none!important}
+    #printview{display:block;font-size:9.5pt;line-height:1.35}
+    #printview h1{font-size:17pt;margin:0 0 3pt;letter-spacing:-0.02em;font-weight:700}
+    #printview .ptrack{font-size:10pt;color:#333;margin:0 0 8pt}
+    #printview .pmeta{display:grid;grid-template-columns:repeat(3,1fr);gap:10pt;padding:7pt 0 9pt;margin:0 0 4pt;border-top:2.5pt solid #000;border-bottom:.5pt solid #999}
+    #printview h2{font-size:10pt;font-weight:700;margin:14pt 0 1pt;padding-bottom:2pt;border-bottom:1.2pt solid #000;page-break-after:avoid;break-after:avoid}
+    #printview .sd{font-size:8pt;color:#555;margin:3pt 0 0}
+    #printview .pgrid{display:grid;grid-template-columns:1fr 1fr;gap:9pt 20pt;margin-top:7pt}
+    #printview .pf{grid-column:span 2;page-break-inside:avoid;break-inside:avoid}
+    #printview .pf.narrow{grid-column:span 1}
+    #printview .k{display:block;font-size:8.5pt;font-weight:600;line-height:1.25}
+    #printview .kh{font-weight:400;color:#666;font-size:7.5pt}
+    #printview .v{display:block;white-space:pre-wrap;padding:2pt 0 1pt;border-bottom:.5pt solid #bbb;min-height:12pt}
+    #printview .blank{display:block;border-bottom:.5pt solid #999;height:15pt}
+    #printview .blanklines span{display:block;border-bottom:.5pt solid #999;height:15pt}
+    #printview .vbox{white-space:pre-wrap;border:.5pt solid #999;padding:4pt 5pt;margin-top:2pt;min-height:26pt}
+    #printview .picks{margin-top:3pt}
+    #printview .pick{display:inline-block;margin:0 11pt 2pt 0;white-space:nowrap;font-size:9pt}
+    #printview .box{display:inline-block;width:8pt;height:8pt;border:.7pt solid #333;margin-right:3.5pt;vertical-align:-.5pt}
+    #printview .box.on{background:#000;border-color:#000;position:relative}
+    #printview .box.on::after{content:"";position:absolute;left:2pt;top:.5pt;width:2.5pt;height:5pt;border:solid #fff;border-width:0 1.2pt 1.2pt 0;transform:rotate(42deg)}
+    #printview .pfoot{margin-top:16pt;padding-top:6pt;border-top:.5pt solid #999;font-size:8pt;color:#666;page-break-inside:avoid}
+  }
+</style>
+</head>
+<body class="hidehs">
+
+<div class="wrap">
+  <header class="placard">
+    <h1>Deal intake by pipeline</h1>
+    <p>Pick the pipeline. The form loads the client intake plus the HubSpot section that applies — Property Details for the marketing side, Requirements for the search side. Fields tagged with a field name write straight back to the deal.</p>
+    <div class="meta">
+      <div><label for="m-date">Date</label><input type="date" id="m-date"></div>
+      <div><label for="m-deal">Deal name</label><input type="text" id="m-deal" placeholder="HubSpot deal name"></div>
+      <div><label for="m-dealid">Deal record ID</label><input type="text" id="m-dealid" placeholder="for write-back"></div>
+      <div><label for="m-source">Source</label><input type="text" id="m-source" placeholder="Referral, canvass, CoStar…"></div>
+    </div>
+  </header>
+
+  <section class="picker">
+    <h2>Which pipeline?</h2>
+    <div class="tracks" id="tracks"></div>
+  </section>
+
+  <div class="empty" id="empty">Pick a pipeline and the matching form loads underneath.</div>
+
+  <main class="form" id="form"></main>
+</div>
+
+<div class="bar-fixed">
+  <div class="bar-in">
+    <span class="count" id="count">No pipeline selected</span>
+    <button class="btn ghost" id="btn-hs" type="button" aria-pressed="false">Show field names</button>
+    <button class="btn ghost" id="btn-scope" type="button" aria-pressed="true">Printing: full form</button>
+    <button class="btn ghost" id="btn-clear" type="button">Clear</button>
+    <button class="btn" id="btn-print" type="button">Print / PDF</button>
+    <button class="btn" id="btn-json" type="button">Copy payload</button>
+    <button class="btn" id="btn-load" type="button">Load deal</button>
+    <button class="btn" id="btn-copy" type="button">Copy notes</button>
+    <button class="btn primary" id="btn-save" type="button">Save to HubSpot</button>
+  </div>
+</div>
+
+<div id="printview"></div>
+
+<script>
+/* ---------- field builders. hs = HubSpot internal property name ---------- */
+const T=(id,label,o={})=>({id,label,type:'text',...o});
+const N=(id,label,o={})=>({id,label,type:'text',num:true,...o});
+const A=(id,label,o={})=>({id,label,type:'textarea',...o});
+const S=(id,label,options,o={})=>({id,label,type:'select',options,...o});
+const M=(id,label,options,o={})=>({id,label,type:'multi',options,...o});
+const D=(id,label,o={})=>({id,label,type:'date',...o});
+const B=(id,label,o={})=>({id,label,type:'radio',options:[{v:'true',l:'Yes'},{v:'false',l:'No'}],...o});
+const YN=(id,label,o={})=>({id,label,type:'radio',options:['Yes','No','Unknown'],...o});
+const hs=f=>({...f,hs:f.id});
+
+/* ---------- real enum values from the portal ---------- */
+const SUBMARKETS=[{v:'Central',l:'Central'},{v:'Northeast',l:'Northeast'},{v:'North',l:'North Central'},{v:'Northwest',l:'Northwest'},{v:'I-70 East',l:'I-70 East'},{v:'Airport',l:'Airport'},{v:'Southeast',l:'Southeast'},{v:'Southwest',l:'Southwest'},{v:'West',l:'West'},{v:'North I-25',l:'North I-25'},{v:'Weld',l:'Weld'},{v:'Mountain',l:'Mountain'}];
+const PROP_TYPE=['Industrial','Land','Office','Retail'];
+const PROP_SUBTYPE=['Warehouse/Storage','Distribution','Manufacturing','Light Manufacturing','Heavy Manufacturing','Flex/R&D','Business Park','Showroom','Free Standing (non-food)','Truck Terminal/Hub/Transit','Special Purpose Industrial','Cold Storage','Data Center','IOS','Mixed Use','Retail/Residential','Industrial','General','Other','Industrial Land','Commercial Land','Agricultural Land','Residential Land','Recreational Land','Special Purpose Land'];
+const SF_RANGE=['Under 5,000 SF','5,000-10,000 SF','10,000-25,000 SF','25,000-50,000 SF','50,000-100,000 SF','100,000-250,000 SF','250,000+ SF','Unknown'];
+const CONSTRUCTION=['Masonry','Steel','Metal','Reinforced Concrete','Wood Frame','Concrete Block'];
+const SPRINKLER=['Automatic Fire Sprinkler System (ESFR)','Manual-Wet Sprinkler System','None'];
+const LEASE_TYPE=['NNN','Gross','Modified Gross'];
+const LOAN_TYPE=['Conventional','SBA','CMBS','Cash','Bridge'];
+const CO_MARKETS=['Denver','Colorado Springs','Aurora','Arvada','Centennial','Thornton','Westminster','Boulder','Fort Collins','Greeley','Pueblo'];
+
+/* ---------- shared client intake (not HubSpot-mapped — goes to the deal note) ---------- */
+const CORE=[
+  {t:'Client and contacts',d:'Who the client is and who actually makes the call.',f:[
+    T('c_company','Client legal entity',{w:'half'}),
+    T('c_contact','Primary contact',{w:'third'}),
+    T('c_title','Title',{w:'third'}),
+    T('c_mobile','Mobile',{w:'third',num:true}),
+    T('c_email','Email',{w:'third'}),
+    T('c_industry','Industry / what they do',{w:'third'}),
+    A('c_dm','Other decision-makers and influencers',{hint:'Name, role, and what they control'}),
+    A('c_approval','Approval path and who signs',{hint:'Steps between a handshake and a signature, and how long each takes'}),
+  ]},
+  {t:'Engagement terms',d:'Settle this before the work starts.',f:[
+    YN('e_exclusive','Exclusive agreement in place?',{w:'third'}),
+    T('e_term','Agreement expiration',{w:'third'}),
+    T('e_fee','Fee structure agreed',{w:'third'}),
+    YN('e_otherbroker','Any other broker involved?',{w:'half'}),
+    YN('e_conflict','JLL conflict to check?',{w:'half',hint:'Existing relationship, competing assignment, related party'}),
+    A('e_detail','Prior listings, agreements, or conflicts to note',{}),
+  ]},
+  {t:'Working relationship',d:'How they want to be handled and how you will be judged.',f:[
+    M('w_channel','Preferred contact method',['Call','Text','Email','Teams','In person'],{w:'half'}),
+    S('w_cadence','Update cadence',['As things happen','Twice weekly','Weekly','Biweekly','Monthly'],{w:'half'}),
+    A('w_success','What does a win look like to them?',{hint:'In their words — price, timing, certainty, quiet process'}),
+    A('w_dates','Hard dates and deadlines',{hint:'Board meetings, exchange deadlines, fiscal year, capital calls'}),
+  ]},
+];
+
+/* ---------- HubSpot: Property Details (Landlord Rep + Seller Rep) ---------- */
+const PROPERTY_DETAILS={t:'Property Details',d:'Writes to the Property Details section on the deal.',mapped:true,f:[
+  hs(T('building_name','Building Name',{w:'half'})),
+  hs(T('property_address','Property Address',{w:'half'})),
+  hs(T('property_city','Property City',{w:'third'})),
+  hs(T('property_state','Property State',{w:'third'})),
+  hs(T('property_zip','Property Zip',{w:'third'})),
+  hs(T('suiteunit_number','Suite / Unit Number',{w:'third'})),
+  hs(T('parcel_numberapn','Parcel Number / APN',{w:'third'})),
+  hs(S('submarket','Sub-Market',SUBMARKETS,{w:'third'})),
+  hs(S('property_type','Property Type',PROP_TYPE,{w:'third'})),
+  hs(S('property_subtype','Property Sub-Type',PROP_SUBTYPE,{w:'third'})),
+  hs(N('year_built','Year Built',{w:'third'})),
+  hs(N('total_building_sf','Total Building SF',{w:'third'})),
+  hs(N('rentable_sf','Rentable SF',{w:'third'})),
+  hs(N('usable_sf','Usable SF',{w:'third'})),
+  hs(N('office_sf','Office SF',{w:'third'})),
+  hs(N('lot_size_acres','Lot Size (acres)',{w:'third'})),
+  hs(N('clear_height_ft','Clear Height (ft)',{w:'third'})),
+  hs(T('column_spacing','Column Spacing',{w:'third'})),
+  hs(S('construction_type','Construction Type',CONSTRUCTION,{w:'third'})),
+  hs(N('dock_high_doors','Dock High Doors',{w:'third'})),
+  hs(N('drivein_doors','Drive-In Doors',{w:'third'})),
+  hs(N('grade_level_doors','Grade Level Doors',{w:'third'})),
+  hs(T('power_ampsvoltsphase','Power (amps/volts/phase)',{w:'third'})),
+  hs(S('sprinkler_system','Sprinkler System',SPRINKLER,{w:'third'})),
+  hs(T('zoning','Zoning',{w:'third'})),
+  hs(N('parking_spaces','Parking (Standard)',{w:'third'})),
+  hs(N('parking_truck','Parking (Truck)',{w:'third'})),
+  hs(N('parking_ratio','Parking Ratio',{w:'third'})),
+  hs(B('railed_served','Railed Served',{w:'third'})),
+  hs(B('yardoutside_storage','Yard / Outside Storage',{w:'third'})),
+  hs(B('icd705scif_capable','ICD-705/SCIF Capable',{w:'third'})),
+  hs(T('property_manager','Property Manager',{w:'half'})),
+  hs(T('property_manager_phone','Property Manager Phone',{w:'half'})),
+  hs(A('legal_description','Legal Description',{})),
+]};
+
+/* ---------- HubSpot: Requirements (Tenant Rep + Buyer Rep) ---------- */
+const REQUIREMENTS={t:'Requirements',d:'Writes to the Requirements section on the deal.',mapped:true,f:[
+  hs(S('sf_range','Square Footage Required',SF_RANGE,{w:'third'})),
+  hs(N('current_sf','Current SF',{w:'third'})),
+  hs(N('office_sf','Office SF',{w:'third'})),
+  hs(S('property_type','Property Type',PROP_TYPE,{w:'third'})),
+  hs(S('property_subtype','Property Sub-Type',PROP_SUBTYPE,{w:'third'})),
+  hs(S('primary_market_new','Primary Market',CO_MARKETS,{w:'third',hint:'Colorado values only — full US list exists in HubSpot'})),
+  hs(S('target_markets','Target Markets',['Denver'],{w:'third',hint:'HubSpot list is major US metros only'})),
+  hs(M('target_submarkets','Target Sub-Markets',SUBMARKETS,{})),
+  hs(N('clear_height_ft','Clear Height (ft)',{w:'third'})),
+  hs(N('dock_high_doors','Dock High Doors',{w:'third'})),
+  hs(N('drivein_doors','Drive-In Doors',{w:'third'})),
+  hs(N('grade_level_doors','Grade Level Doors',{w:'third'})),
+  hs(T('power_ampsvoltsphase','Power (amps/volts/phase)',{w:'third'})),
+  hs(S('sprinkler_system','Sprinkler System',SPRINKLER,{w:'third'})),
+  hs(N('parking_spaces','Parking (Standard)',{w:'third'})),
+  hs(N('parking_truck','Parking (Truck)',{w:'third'})),
+  hs(B('yardoutside_storage','Yard / Outside Storage',{w:'third'})),
+  hs(B('railed_served','Railed Served',{w:'third'})),
+  hs(B('icd705scif_capable','ICD-705/SCIF Capable',{w:'third'})),
+  hs(T('budgetrate_range','Budget/Rate Range',{w:'third'})),
+  hs(D('timingmovein_date','Timing/Move-In date',{w:'third'})),
+  hs(D('lease_expiration','Lease Expiration Date',{w:'third',hint:'Their current lease'})),
+]};
+
+/* ---------- unmapped qualifying questions by track ---------- */
+const Q_TENANT={t:'Requirement detail',d:'The parts of the spec HubSpot has no field for — these go in the deal note.',f:[
+  T('q_officedesc','Office configuration needed',{w:'half',hint:'Private offices, open plan, kitchenette, conference'}),
+  T('q_racking','Racking plan',{w:'half',hint:'Height, type, seismic, permit needed'}),
+  T('q_floor','Floor load or slab requirement',{w:'third'}),
+  T('q_hvac','HVAC / temperature control',{w:'third'}),
+  T('q_commodity','Commodity class',{w:'third',hint:'Plastics, aerosols, lithium, rack storage'}),
+  M('q_must','Must-haves',['Fenced yard','Trailer parking','Crane','Grade-level access','Secure site','24/7 access','Food grade','Clean room','Paint booth','Wash bay','Compressed air','Gas service']),
+  A('q_special','Permits, licensing or special approvals',{hint:'CUP, air permit, wastewater, FDA, hazmat'}),
+  A('q_geo','Location constraints',{hint:'Drive time, labor draw, customer proximity, highway access'}),
+  T('q_shifts','Shifts and hours',{w:'third'}),
+  T('q_fleet','Fleet parked on site',{w:'third'}),
+  T('q_trucks','Truck traffic',{w:'third',hint:'53\' trailers, box trucks — how many per day'}),
+]};
+
+const Q_TENANT_DEAL={t:'Current lease and deal terms',d:'Critical dates and economics — several of these have HubSpot fields.',f:[
+  T('q_curaddr','Current address',{w:'half'}),
+  T('q_curlandlord','Current landlord',{w:'half'}),
+  T('q_currate','Current rate and structure',{w:'third'}),
+  hs(S('lease_type','Lease Type',LEASE_TYPE,{w:'third'})),
+  T('q_holdover','Holdover rate / exposure',{w:'third'}),
+  hs(D('renewal_notice_deadline','Renewal Notice Deadline',{w:'third'})),
+  hs(N('renewal_options_number','Renewal Options (number)',{w:'third'})),
+  hs(D('termination_option_date','Termination Option Date',{w:'third'})),
+  hs(T('rofrrofo','ROFR / ROFO',{w:'third'})),
+  hs(T('expansion_option','Expansion Option',{w:'third'})),
+  hs(T('sublease_rights','Sublease Rights',{w:'third'})),
+  hs(N('ti_allowances_psf','TI Allowances PSF',{w:'third',hint:'What they need'})),
+  hs(N('free_rent_months','Free Rent Months',{w:'third'})),
+  hs(T('security_deposit','Security Deposit',{w:'third'})),
+  hs(T('guarantor_type','Guarantor Type',{w:'third'})),
+  hs(T('tenant_legal_entity','Tenant Legal Entity',{w:'third'})),
+  S('q_credit','Credit profile',['Public company','Private with audited financials','Private — reviewed or compiled','Startup or thin file','PG likely required'],{w:'third'}),
+  S('q_driver','Primary driver',['Expansion','Contraction','Cost reduction','Lease expiration','Consolidation','New market entry','Landlord problem','Functional obsolescence'],{w:'half'}),
+  S('q_process','Process',['Direct negotiation','Formal RFP','Tour then RFP on short list','Client-driven, broker supports'],{w:'half'}),
+  YN('q_buy','Would they consider buying?',{w:'half'}),
+  A('q_seen','Buildings already seen',{w:'half',hint:'Get this in writing — protects the fee'}),
+  A('q_growth','Headcount and volume trajectory, 3–5 years',{}),
+]};
+
+const Q_LANDLORD={t:'Mandate and leasing authority',d:'What you can quote without picking up the phone.',f:[
+  hs(T('ownerlandlord_legal_entity','Owner / Landlord Legal Entity',{w:'half'})),
+  hs(T('ownerlandlord_contact_name','Owner / Landlord Contact Name',{w:'half'})),
+  hs(T('ownerlandlord_contact_email','Owner / Landlord Contact Email',{w:'half'})),
+  hs(T('ownerlandlord_contact_phone','Owner / Landlord Contact Phone',{w:'half'})),
+  S('q_ownertype','Owner type',['Private individual or family','Private company / owner-user','Local sponsor','Syndicate','Institutional fund','REIT','Developer'],{w:'half'}),
+  S('q_strategy','Strategy for the asset',['Lease up and hold','Lease up and sell','Stabilize for refinance','Maximize WALT','Maximize rate','Maximize speed to occupancy'],{w:'half'}),
+  hs(N('asking_rentprice','Asking Rent/Price',{w:'third'})),
+  hs(S('lease_type','Lease Type',LEASE_TYPE,{w:'third'})),
+  hs(N('nnn_expenses_psf','NNN Expenses PSF',{w:'third'})),
+  hs(N('rent_escalation','Rent Escalation %',{w:'third'})),
+  hs(T('rent_escalation_type','Rent Escalation Type',{w:'third'})),
+  hs(N('ti_allowances_psf','TI Allowances PSF',{w:'third',hint:'Your authority'})),
+  hs(N('free_rent_months','Free Rent Months',{w:'third',hint:'Your authority'})),
+  hs(T('free_rent_type','Free Rent Type',{w:'third'})),
+  hs(T('security_deposit','Security Deposit',{w:'third'})),
+  hs(T('guarantor_type','Guarantor Type',{w:'third'})),
+  hs(D('possession_date','Possession Date',{w:'third'})),
+  hs(T('lockbox_numberlocation','Lockbox Number/Location',{w:'third'})),
+  T('q_floor','Rate floor before it goes to ownership',{w:'half'}),
+  T('q_loiturn','LOI turnaround expected from ownership',{w:'half'}),
+  A('q_lender','Lender constraints on leasing',{hint:'Approval rights, minimum rate or term, covenant tests, TI reserve draws'}),
+  A('q_credit','Credit standards and security requirements',{}),
+  A('q_userestrict','Use restrictions and exclusives',{}),
+  hs(A('landlord_work_scope','Landlord Work Scope',{})),
+  A('q_roll','Rent roll — tenant, SF, rate, expiration, options',{}),
+  A('q_prospects','Prospects already in play and who has been contacted',{}),
+  M('q_channels','Marketing approved',['Sign','CoStar','Crexi','LoopNet','JLL site','Brochure','Drone / video','Site plan','Broker event','Canvassing','Email blast','Mailer']),
+]};
+
+const Q_SELLER={t:'Disposition terms',d:'',f:[
+  hs(T('seller_legal_entity','Seller Legal Entity',{w:'half'})),
+  hs(T('ownerlandlord_contact_name','Owner Contact Name',{w:'half'})),
+  hs(N('asking_rentprice','Asking Rent/Price',{w:'third'})),
+  hs(N('price_psf','Price PSF',{w:'third'})),
+  hs(N('cap_rate','Cap Rate',{w:'third'})),
+  hs(D('possession_date','Possession Date',{w:'third'})),
+  hs(T('title_company','Title Company',{w:'third'})),
+  hs(T('survey_required','Survey Required',{w:'third'})),
+  A('q_how','How did they arrive at that price?',{hint:'Appraisal, comp they heard about, what they need to net, unsolicited offer'}),
+  A('q_why','Why sell, and why now',{}),
+  T('q_purchdate','Purchase date',{w:'third'}),
+  N('q_purchprice','Purchase price',{w:'third'}),
+  N('q_capex','Capital invested since',{w:'third'}),
+  T('q_lender','Lender',{w:'third'}),
+  N('q_balance','Loan balance',{w:'third'}),
+  T('q_maturity','Maturity',{w:'third'}),
+  YN('q_prepay','Prepayment penalty or defeasance?',{w:'third'}),
+  YN('q_leaseback','Open to a sale-leaseback?',{w:'third'}),
+  YN('q_carry','Will they carry paper?',{w:'third'}),
+  YN('q_1031','1031 exchange?',{w:'third'}),
+  T('q_1031id','ID deadline',{w:'third'}),
+  T('q_qi','Qualified intermediary',{w:'third'}),
+  N('q_occ','% owner-occupied',{w:'third'}),
+  T('q_vacate','Vacate date',{w:'third'}),
+  YN('q_phase1','Prior Phase I or II?',{w:'third'}),
+  YN('q_ust','USTs, floor drains, or clarifiers?',{w:'third'}),
+  T('q_roof','Roof age and warranty',{w:'third'}),
+  A('q_prioruse','Prior uses on site',{w:'third',hint:'Plating, dry cleaning, fueling, auto'}),
+  A('q_deferred','Known deferred maintenance',{}),
+  M('q_docs','Documents available',['ALTA survey','Title policy','Phase I','Appraisal','Property condition report','As-builts','CO / permits','Tax bills','Service contracts','Warranties']),
+  A('q_title','Title issues, easements, encroachments, covenants',{}),
+  A('q_offers','Prior offers, BOVs, or listing history',{}),
+  A('q_replacement','Where are they going? Replacement building needed?',{hint:'Cross-sell'}),
+  S('q_confidential','Marketing posture',['Fully open','Confidential — no sign, no address','Quiet — targeted outreach only','Off-market to a short list'],{w:'half'}),
+  S('q_pricing','Pricing strategy',['Publish a price','Unpriced — call for offers','Best and final date','Undecided'],{w:'half'}),
+  A('q_buyer','Target buyer profile',{}),
+]};
+
+const Q_BUYER_COMMON={t:'Transaction terms',d:'',f:[
+  hs(T('buyer_legal_entity','Buyer Legal Entity',{w:'half'})),
+  hs(N('purchase_price','Purchase Price',{w:'third',hint:'Budget'})),
+  hs(N('price_psf','Price PSF',{w:'third'})),
+  hs(S('loan_type','Loan Type',LOAN_TYPE,{w:'third'})),
+  hs(T('lender_name','Lender Name',{w:'third'})),
+  hs(N('loan_amount','Loan Amount',{w:'third'})),
+  hs(N('earnest_money_deposit','Earnest Money Deposit',{w:'third'})),
+  hs(N('due_dilligence_period_days','Due Diligence Period (days)',{w:'third'})),
+  hs(T('title_company','Title Company',{w:'third'})),
+  hs(T('financing_contingency','Financing Contingency',{w:'third'})),
+  hs(T('inspection_contingency','Inspection Contingency',{w:'third'})),
+  hs(T('environmental_contingency','Environmental Contingency',{w:'third'})),
+  hs(D('closing_date','Closing Date',{w:'third'})),
+  YN('q_pof','Proof of funds available?',{w:'third'}),
+  A('q_seen','Buildings already seen',{hint:'Get this in writing — protects the fee'}),
+]};
+
+const Q_BUYER_USER={t:'Owner-user qualification',d:'The section that decides whether this deal is real.',f:[
+  A('q_business','What the business does and how it is growing',{}),
+  N('q_revenue','Annual revenue',{w:'third'}),
+  N('q_emp','Employees today',{w:'third'}),
+  N('q_emp5','Employees in 5 years',{w:'third'}),
+  T('q_down','Down payment available',{w:'third'}),
+  S('q_preapp','Pre-approval status',['Pre-approved in writing','Verbal from banker','Application started','Not started'],{w:'third'}),
+  YN('q_sba','Aware of SBA occupancy rules?',{w:'third',hint:'51% existing, 60% new construction'}),
+  YN('q_pg','Personal guarantee acceptable?',{w:'third'}),
+  YN('q_financials','3 years of returns available?',{w:'third'}),
+  YN('q_leaseout','Buy bigger and lease out the extra?',{w:'third'}),
+  A('q_entity','Ownership structure planned',{hint:'OpCo/PropCo split, lease between entities'}),
+  T('q_cpa','CPA',{w:'third'}),
+  T('q_attorney','Attorney',{w:'third'}),
+  S('q_condition','Condition tolerance',['Turnkey only','Light cosmetic work','Will renovate','Will take a shell'],{w:'third'}),
+  A('q_why','Why buy instead of lease',{}),
+  A('q_improve','Improvements or equipment to install after closing',{}),
+]};
+
+const Q_BUYER_INV={t:'Investor / developer qualification',d:'Qualify before you spend a Saturday on a tour.',f:[
+  S('q_structure','Capital structure',['Balance sheet / personal','Family office','Discretionary fund','Non-discretionary fund','Deal-by-deal syndication','JV with equity partner','Programmatic JV'],{w:'half'}),
+  YN('q_discretion','Discretionary capital?',{w:'third'}),
+  T('q_equity','Equity available',{w:'third'}),
+  A('q_ic','Approval process',{hint:'IC, partners, LP consent — how long from LOI to hard commitment'}),
+  M('q_product','Product type',['Bulk distribution','Shallow bay / small bay','Flex','Manufacturing','IOS / yard','Cold storage','Land','Covered land play','Value-add vacancy','Sale-leaseback','Single-tenant NNN','Multi-tenant']),
+  hs(N('cap_rate','Cap Rate',{w:'third',hint:'Going-in target'})),
+  T('q_yoc','Stabilized yield on cost',{w:'third'}),
+  T('q_coc','Cash-on-cash target',{w:'third'}),
+  T('q_irr','Levered IRR target',{w:'third'}),
+  T('q_multiple','Equity multiple target',{w:'third'}),
+  T('q_hold','Hold period',{w:'third'}),
+  S('q_vacancy','Vacancy tolerance',['Stabilized only','Some rollover acceptable','Significant vacancy fine','Fully vacant preferred'],{w:'half'}),
+  S('q_entitle','Entitlement risk tolerance',['Fully entitled only','Will take zoning risk','Will take entitlement and utility risk','Will fund a rezone'],{w:'half'}),
+  S('q_district','Metro district / TIF appetite',['Wants a district','Will inherit one','Prefers to avoid','Deal breaker'],{w:'third'}),
+  T('q_mill','Mill levy ceiling',{w:'third'}),
+  T('q_groundbreak','Target groundbreaking',{w:'third'}),
+  M('q_infra','Infrastructure requirements',['Sewer to site','Water to site','3-phase power','Gas','Fiber','Detention on site','Curb cut approved','Rail spur','No floodplain','No wetlands']),
+  A('q_team','Development team',{hint:'GC, civil, architect, land use counsel'}),
+  A('q_track','Track record',{hint:'Last three acquisitions, references, anything they failed to close and why'}),
+  A('q_avoid','What they will not buy',{}),
+  A('q_lost','Deals chased and lost',{hint:'What they bid, what it traded for — tells you what they will actually pay'}),
+]};
+
+const CRM={t:'CRM handoff',d:'Match these to the enumeration values in your portal.',f:[
+  T('crm_contact_type','contact_type_new',{w:'third'}),
+  T('crm_company_type','company_type_new',{w:'third'}),
+  T('crm_potential','client_potential_new',{w:'third'}),
+  S('crm_lifecycle','lifecyclestage',['Subscriber','Lead','Marketing qualified lead','Sales qualified lead','Opportunity','Customer','Evangelist','Other'],{w:'half'}),
+  S('crm_leadstatus','hs_lead_status',['New','Open','In progress','Open deal','Unqualified','Attempted to contact','Connected','Bad timing'],{w:'half'}),
+  A('crm_next','Next actions and owner',{hint:'Tasks to create, sequence to enroll, documents to send'}),
+]};
+
+/* ---------- tracks ---------- */
+const TRACKS={
+  tenant:{name:'Tenant Rep',sub:'Lease — search side',pipeline:'Tenant Rep',sections:[...CORE,REQUIREMENTS,Q_TENANT,Q_TENANT_DEAL,CRM]},
+  landlord:{name:'Landlord Rep',sub:'Lease — marketing side',pipeline:'Landlord Rep',sections:[...CORE,PROPERTY_DETAILS,Q_LANDLORD,CRM]},
+  seller:{name:'Seller Rep',sub:'Disposition',pipeline:'Seller Rep',sections:[...CORE,PROPERTY_DETAILS,Q_SELLER,CRM]},
+  buyer_user:{name:'Buyer Rep — owner-user',sub:'Acquisition, business buying its building',pipeline:'Buyer Rep',sections:[...CORE,REQUIREMENTS,Q_BUYER_USER,Q_BUYER_COMMON,CRM]},
+  buyer_inv:{name:'Buyer Rep — investor',sub:'Acquisition for return',pipeline:'Buyer Rep',sections:[...CORE,REQUIREMENTS,Q_BUYER_INV,Q_BUYER_COMMON,CRM]},
+};
+
+/* ---------- render ---------- */
+const state={track:null,values:{},printFull:true,noteId:null};
+const el=(t,c,h)=>{const n=document.createElement(t);if(c)n.className=c;if(h!==undefined)n.innerHTML=h;return n};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const ov=o=>typeof o==='object'?o.v:o;
+const ol=o=>typeof o==='object'?o.l:o;
+
+const trackWrap=document.getElementById('tracks');
+Object.entries(TRACKS).forEach(([key,tr])=>{
+  const b=el('button','track');
+  b.type='button';b.setAttribute('aria-pressed','false');b.dataset.key=key;
+  b.innerHTML=`<span class="tname">${esc(tr.name)}</span><span class="tsub">${esc(tr.sub)}</span>`;
+  b.addEventListener('click',()=>selectTrack(key));
+  trackWrap.appendChild(b);
+});
+
+function sectionsFor(k){return TRACKS[k].sections}
+
+function selectTrack(key){
+  state.track=key;
+  document.querySelectorAll('.track').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.key===key)));
+  document.getElementById('empty').style.display='none';
+  renderForm();
+  document.getElementById('form').scrollIntoView({behavior:'smooth',block:'start'});
+}
+
+function renderForm(){
+  const host=document.getElementById('form');
+  host.innerHTML='';
+  sectionsFor(state.track).forEach(sec=>{
+    const s=el('section','sec'+(sec.mapped?' mapped':''));
+    s.appendChild(el('div','bar'));
+    s.appendChild(el('h3',null,esc(sec.t)));
+    if(sec.d)s.appendChild(el('p','sdesc',esc(sec.d)));
+    const g=el('div','grid');
+    sec.f.forEach(f=>g.appendChild(field(f)));
+    s.appendChild(g);
+    host.appendChild(s);
+  });
+  updateCount();
+}
+
+function field(f){
+  const w=f.w==='half'?' half':f.w==='third'?' third':'';
+  const box=el('div','f'+w);
+  const tag=f.hs?`<span class="hsname">${esc(f.hs)}</span>`:'';
+  const hint=f.hint?`<span class="hint">${esc(f.hint)}</span>`:'';
+  const warn=f.warn?`<span class="warn">${esc(f.warn)}</span>`:'';
+  const extra=hint+warn;
+  const v=state.values[f.id];
+
+  if(f.type==='textarea'){
+    box.innerHTML=`<label for="${f.id}">${esc(f.label)}${tag}${extra}</label><textarea id="${f.id}"></textarea>`;
+    const ta=box.querySelector('textarea');ta.value=v||'';
+    ta.addEventListener('input',e=>set(f.id,e.target.value));
+  } else if(f.type==='select'){
+    const opts=['<option value=""></option>',...f.options.map(o=>`<option value="${esc(ov(o))}"${ov(o)===v?' selected':''}>${esc(ol(o))}</option>`)].join('');
+    box.innerHTML=`<label for="${f.id}">${esc(f.label)}${tag}${extra}</label><select id="${f.id}">${opts}</select>`;
+    box.querySelector('select').addEventListener('change',e=>set(f.id,e.target.value));
+  } else if(f.type==='multi'||f.type==='radio'){
+    const cur=f.type==='multi'?(v||[]):v;
+    box.innerHTML=`<span class="flabel">${esc(f.label)}${tag}${extra}</span><div class="opts"></div>`;
+    const holder=box.querySelector('.opts');
+    f.options.forEach((o,i)=>{
+      const val=ov(o);
+      const lab=el('label','opt');
+      const on=f.type==='multi'?cur.includes(val):cur===val;
+      lab.innerHTML=`<input type="${f.type==='multi'?'checkbox':'radio'}" name="${f.id}"${on?' checked':''}><span>${esc(ol(o))}</span>`;
+      lab.querySelector('input').addEventListener('change',e=>{
+        if(f.type==='multi'){
+          const arr=new Set(state.values[f.id]||[]);
+          e.target.checked?arr.add(val):arr.delete(val);
+          set(f.id,[...arr]);
+        } else set(f.id,val);
+      });
+      holder.appendChild(lab);
+    });
+  } else {
+    const t=f.type==='date'?'date':'text';
+    box.innerHTML=`<label for="${f.id}">${esc(f.label)}${tag}${extra}</label><input type="${t}" id="${f.id}" class="${f.num?'num':''}">`;
+    const inp=box.querySelector('input');inp.value=v||'';
+    inp.addEventListener('input',e=>set(f.id,e.target.value));
+  }
+  return box;
+}
+
+function set(id,val){
+  if(val===''||(Array.isArray(val)&&!val.length))delete state.values[id];
+  else state.values[id]=val;
+  updateCount();
+}
+
+function allFields(){return sectionsFor(state.track).flatMap(s=>s.f)}
+
+function updateCount(){
+  const c=document.getElementById('count');
+  if(!state.track){c.textContent='No pipeline selected';return}
+  const all=allFields();
+  const done=all.filter(f=>state.values[f.id]!==undefined).length;
+  const mapped=all.filter(f=>f.hs&&state.values[f.id]!==undefined).length;
+  c.innerHTML=`<b>${done}</b> of ${all.length} answered &nbsp;·&nbsp; <b>${mapped}</b> mapped to HubSpot &nbsp;·&nbsp; ${esc(TRACKS[state.track].pipeline)}`;
+}
+
+/* ---------- output ---------- */
+function labelFor(f,val){
+  if(!f.options)return val;
+  const hit=f.options.find(o=>ov(o)===val);
+  return hit?ol(hit):val;
+}
+function displayVal(f){
+  const v=state.values[f.id];
+  if(v===undefined)return undefined;
+  if(Array.isArray(v))return v.map(x=>labelFor(f,x)).join(', ');
+  return labelFor(f,v);
+}
+function header(){
+  const d=document.getElementById('m-date').value;
+  const dn=document.getElementById('m-deal').value;
+  const id=document.getElementById('m-dealid').value;
+  const s=document.getElementById('m-source').value;
+  const title=dn||state.values.c_company||'Deal intake';
+  return {title,d,id,s,line:[TRACKS[state.track].pipeline+' pipeline',d,id?'Deal ID: '+id:'',s?'Source: '+s:''].filter(Boolean).join('  ·  ')};
+}
+
+function buildSummary(){
+  const h=header();
+  const out=[`${h.title} — intake`,h.line,''];
+  sectionsFor(state.track).forEach(sec=>{
+    const rows=sec.f.filter(f=>state.values[f.id]!==undefined);
+    if(!rows.length)return;
+    out.push(sec.t.toUpperCase(),'');
+    rows.forEach(f=>out.push(`${f.label}: ${displayVal(f)}`));
+    out.push('');
+  });
+  return out.join('\n').trim();
+}
+
+function buildPayload(){
+  const props={};
+  allFields().filter(f=>f.hs&&state.values[f.id]!==undefined).forEach(f=>{
+    const v=state.values[f.id];
+    props[f.hs]=Array.isArray(v)?v.join(';'):v;
+  });
+  const id=document.getElementById('m-dealid').value;
+  return JSON.stringify({objectType:'deals',dealId:id||null,pipeline:TRACKS[state.track].pipeline,properties:props},null,2);
+}
+
+function metaBlock(){
+  const h=header();
+  const cell=(k,v)=>`<div class="pf"><span class="k">${esc(k)}</span>${v?`<span class="v">${esc(v)}</span>`:'<span class="blank"></span>'}</div>`;
+  return `<div class="pmeta">${cell('Date',h.d)}${cell('Deal name',document.getElementById('m-deal').value)}${cell('Source',h.s)}</div>`;
+}
+
+function printField(f){
+  const v=state.values[f.id];
+  const shown=displayVal(f);
+  const narrow=(f.w==='half'||f.w==='third')&&f.type!=='multi'&&f.type!=='textarea';
+  const hint=f.hint?` <span class="kh">— ${esc(f.hint)}</span>`:'';
+  let body;
+  if(f.type==='multi'||f.type==='radio'){
+    const cur=f.type==='multi'?(v||[]):(v?[v]:[]);
+    body='<div class="picks">'+f.options.map(o=>`<span class="pick"><span class="box${cur.includes(ov(o))?' on':''}"></span>${esc(ol(o))}</span>`).join('')+'</div>';
+  } else if(f.type==='textarea'){
+    body=v?`<div class="vbox">${esc(v)}</div>`:'<div class="blanklines"><span></span><span></span></div>';
+  } else {
+    body=v?`<span class="v">${esc(shown)}</span>`:'<span class="blank"></span>';
+  }
+  return `<div class="pf${narrow?' narrow':''}"><span class="k">${esc(f.label)}${hint}</span>${body}</div>`;
+}
+
+function buildPrint(){
+  const h=header();
+  const full=state.printFull;
+  let html=`<h1>${esc(h.title)}</h1><div class="ptrack">${esc(h.line)}</div>${metaBlock()}`;
+  sectionsFor(state.track).forEach(sec=>{
+    const rows=full?sec.f:sec.f.filter(f=>state.values[f.id]!==undefined);
+    if(!rows.length)return;
+    html+=`<h2>${esc(sec.t)}</h2>`;
+    if(full&&sec.d)html+=`<p class="sd">${esc(sec.d)}</p>`;
+    html+=`<div class="pgrid">${rows.map(printField).join('')}</div>`;
+  });
+  if(full)html+=`<div class="pfoot">Leave anything that doesn't apply blank. ${esc(TRACKS[state.track].name)} intake.</div>`;
+  return html;
+}
+
+const guard=()=>{if(!state.track){alert('Pick a pipeline first.');return false}return true};
+async function copy(text,btn){
+  const orig=btn.textContent;
+  try{await navigator.clipboard.writeText(text)}
+  catch{const ta=el('textarea');ta.value=text;document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove()}
+  btn.textContent='Copied';setTimeout(()=>btn.textContent=orig,1600);
+}
+
+document.getElementById('btn-copy').addEventListener('click',e=>{if(guard())copy(buildSummary(),e.currentTarget)});
+document.getElementById('btn-json').addEventListener('click',e=>{if(guard())copy(buildPayload(),e.currentTarget)});
+
+document.getElementById('btn-hs').addEventListener('click',e=>{
+  const on=document.body.classList.toggle('hidehs');
+  e.currentTarget.textContent=on?'Show field names':'Hide field names';
+  e.currentTarget.setAttribute('aria-pressed',String(!on));
+});
+
+document.getElementById('btn-scope').addEventListener('click',e=>{
+  state.printFull=!state.printFull;
+  e.currentTarget.setAttribute('aria-pressed',String(state.printFull));
+  e.currentTarget.textContent=state.printFull?'Printing: full form':'Printing: answers only';
+});
+
+document.getElementById('btn-print').addEventListener('click',()=>{
+  if(!guard())return;
+  document.getElementById('printview').innerHTML=buildPrint();
+  window.print();
+});
+
+document.getElementById('btn-clear').addEventListener('click',()=>{
+  if(!state.track)return;
+  if(!confirm('Clear every answer on this form?'))return;
+  state.values={};renderForm();
+});
+
+/* ---------- HubSpot round-trip via the Netlify function ---------- */
+const ENDPOINT='/.netlify/functions/hubspot';
+
+function flash(btn,msg,ms=2200){const o=btn.textContent;btn.textContent=msg;setTimeout(()=>btn.textContent=o,ms)}
+
+function mappedFields(){return allFields().filter(f=>f.hs)}
+
+document.getElementById('btn-load').addEventListener('click',async e=>{
+  if(!guard())return;
+  const id=document.getElementById('m-dealid').value.trim();
+  if(!id){alert('Enter the deal record ID first.');return}
+  const btn=e.currentTarget;
+  flash(btn,'Loading…',60000);
+  try{
+    const names=[...new Set(mappedFields().map(f=>f.hs))].concat('dealname').join(',');
+    const r=await fetch(`${ENDPOINT}?dealId=${encodeURIComponent(id)}&properties=${encodeURIComponent(names)}`);
+    if(!r.ok)throw new Error(await r.text());
+    const data=await r.json();
+    const props=data.properties||{};
+    if(props.dealname)document.getElementById('m-deal').value=props.dealname;
+    let n=0;
+    mappedFields().forEach(f=>{
+      const v=props[f.hs];
+      if(v===undefined||v===null||v==='')return;
+      state.values[f.id]=f.type==='multi'?String(v).split(';').filter(Boolean):String(v);
+      n++;
+    });
+    renderForm();
+    flash(btn,`Loaded ${n}`);
+  }catch(err){
+    flash(btn,'Load failed');
+    console.error(err);
+    alert('Could not load that deal.\n\n'+err.message);
+  }
+});
+
+document.getElementById('btn-save').addEventListener('click',async e=>{
+  if(!guard())return;
+  const id=document.getElementById('m-dealid').value.trim();
+  if(!id){alert('Enter the deal record ID first.');return}
+  const payload=JSON.parse(buildPayload());
+  const count=Object.keys(payload.properties).length;
+  if(!count){alert('Nothing mapped to save yet.');return}
+  if(!confirm(`Write ${count} field${count===1?'':'s'} to deal ${id}, and attach the intake as a note?`))return;
+  const btn=e.currentTarget;
+  flash(btn,'Saving…',60000);
+  try{
+    const r=await fetch(`${ENDPOINT}?dealId=${encodeURIComponent(id)}`,{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({properties:payload.properties})
+    });
+    if(!r.ok)throw new Error(await r.text());
+
+    // attach the full intake as a note on the deal timeline
+    let noteWarning='';
+    try{
+      const n=await fetch(`${ENDPOINT}?dealId=${encodeURIComponent(id)}&action=report`,{
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({noteId:state.noteId||null,noteBody:buildSummary().replace(/\n/g,'<br>')})
+      });
+      const nd=await n.json().catch(()=>({}));
+      if(n.ok&&nd.noteId)state.noteId=nd.noteId;
+      else noteWarning=nd.error||'note not saved';
+    }catch(e){noteWarning=e.message}
+
+    flash(btn,'Saved');
+    if(noteWarning)alert('Fields saved, but the note did not attach:\n\n'+noteWarning);
+  }catch(err){
+    flash(btn,'Save failed');
+    console.error(err);
+    alert('Could not save to HubSpot.\n\n'+err.message);
+  }
+});
+
+document.getElementById('m-date').valueAsDate=new Date();
+</script>
+</body>
+</html>
