@@ -54,6 +54,107 @@ exports.handler = async (event) => {
     }
   }
 
+  // ── Candidate properties: search the Property object, attach one to a deal,
+  //    create a new one, or list what is already attached.
+  //    PROP_TYPE is the Property custom object.
+  if (action === 'propsearch' || action === 'propcreate' || action === 'propattach' || action === 'proplist') {
+    const PROP_TYPE = '2-224874715';
+    const FIELDS = ['property_name', 'street', 'city', 'submarkets',
+      'total_rentable_area_gla__sf_', 'owner_landlord', 'main_tenants', 'year_built'];
+    const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type', 'Content-Type': 'application/json' };
+    const reply = (statusCode, obj) => ({ statusCode, headers: cors, body: JSON.stringify(obj) });
+    const auth = { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' };
+
+    // Resolve a paired association label to its type id at run time rather
+    // than hard-coding one, so a renamed or re-created label cannot silently
+    // attach records under the wrong relationship.
+    const resolveLabel = async (wanted) => {
+      const r = await fetch(`https://api.hubapi.com/crm/v4/associations/deals/${PROP_TYPE}/labels`, { headers: auth });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.message || `Could not read association labels (HTTP ${r.status})`);
+      const want = String(wanted).trim().toLowerCase();
+      const hit = (d.results || []).find(x =>
+        String(x.label || '').trim().toLowerCase() === want);
+      if (!hit) {
+        const names = (d.results || []).map(x => x.label).filter(Boolean).join(', ');
+        throw new Error(`No "${wanted}" association exists between deals and properties. Available: ${names || 'none'}`);
+      }
+      return { typeId: hit.typeId, category: hit.category || 'USER_DEFINED', label: hit.label };
+    };
+
+    try {
+      if (action === 'propsearch') {
+        const q = (event.queryStringParameters.q || '').trim();
+        if (q.length < 2) return reply(400, { error: 'Type at least two characters to search.' });
+        const group = (prop) => ({ filters: [{ propertyName: prop, operator: 'CONTAINS_TOKEN', value: `*${q}*` }] });
+        const r = await fetch(`https://api.hubapi.com/crm/v3/objects/${PROP_TYPE}/search`, {
+          method: 'POST', headers: auth,
+          body: JSON.stringify({
+            filterGroups: [group('street'), group('property_name')],
+            properties: FIELDS, limit: 25
+          })
+        });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) return reply(r.status, { error: d.message || 'Property search failed' });
+        return reply(200, {
+          total: d.total || 0,
+          results: (d.results || []).map(x => Object.assign({ id: x.id }, x.properties))
+        });
+      }
+
+      if (action === 'proplist') {
+        if (!dealId) return reply(400, { error: 'Missing dealId' });
+        const r = await fetch(`https://api.hubapi.com/crm/v4/objects/deals/${encodeURIComponent(dealId)}/associations/${PROP_TYPE}?limit=100`, { headers: auth });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) return reply(r.status, { error: d.message || 'Could not read attached properties' });
+        const rows = d.results || [];
+        if (!rows.length) return reply(200, { results: [] });
+        const br = await fetch(`https://api.hubapi.com/crm/v3/objects/${PROP_TYPE}/batch/read`, {
+          method: 'POST', headers: auth,
+          body: JSON.stringify({ properties: FIELDS, inputs: rows.map(x => ({ id: x.toObjectId })) })
+        });
+        const bd = await br.json().catch(() => ({}));
+        const labelsById = {};
+        rows.forEach(x => { labelsById[String(x.toObjectId)] = (x.associationTypes || []).map(t => t.label).filter(Boolean); });
+        return reply(200, {
+          results: (bd.results || []).map(x =>
+            Object.assign({ id: x.id, labels: labelsById[String(x.id)] || [] }, x.properties))
+        });
+      }
+
+      if (action === 'propcreate') {
+        const input = JSON.parse(event.body || '{}');
+        const properties = input.properties || {};
+        if (!properties.property_name && !properties.street) {
+          return reply(400, { error: 'A property needs at least a name or a street address.' });
+        }
+        const r = await fetch(`https://api.hubapi.com/crm/v3/objects/${PROP_TYPE}`, {
+          method: 'POST', headers: auth, body: JSON.stringify({ properties })
+        });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok || !d.id) return reply(r.status || 500, { error: d.message || 'Could not create the property' });
+        return reply(200, { id: String(d.id), properties: d.properties || properties });
+      }
+
+      if (action === 'propattach') {
+        if (!dealId) return reply(400, { error: 'Missing dealId' });
+        const input = JSON.parse(event.body || '{}');
+        const propertyId = input.propertyId;
+        if (!propertyId) return reply(400, { error: 'Missing propertyId' });
+        const want = await resolveLabel(input.label || 'Candidate Property');
+        const r = await fetch(`https://api.hubapi.com/crm/v4/objects/deals/${encodeURIComponent(dealId)}/associations/${PROP_TYPE}/${encodeURIComponent(propertyId)}`, {
+          method: 'PUT', headers: auth,
+          body: JSON.stringify([{ associationCategory: want.category, associationTypeId: want.typeId }])
+        });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) return reply(r.status, { error: d.message || 'Could not attach the property to the deal' });
+        return reply(200, { attached: true, propertyId: String(propertyId), label: want.label });
+      }
+    } catch (err) {
+      return reply(500, { error: err.message });
+    }
+  }
+
   if (!dealId) {
     return {
       statusCode: 400,

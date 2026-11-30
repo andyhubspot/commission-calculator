@@ -81,6 +81,30 @@
   .btn.ghost{border-color:transparent;color:#B9C4BF}
   .btn.ghost:hover{color:#F3F5F2;border-color:#7C8B86}
 
+
+  .psearch{border:1px solid var(--rule-hi);border-radius:2px;background:var(--panel);padding:12px}
+  .psearch-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .psearch-row input{flex:1 1 260px;min-width:0;font-size:14.5px;padding:7px 9px;
+    border:1px solid var(--rule-hi);border-radius:2px;background:#fff;color:var(--ink)}
+  .psearch-row input:focus{outline:none;border-color:var(--slate);box-shadow:0 0 0 2px var(--mark)}
+  .psearch-btn{font-family:inherit;font-size:13px;font-weight:500;cursor:pointer;padding:7px 12px;
+    border:1px solid var(--slate);border-radius:2px;background:var(--slate);color:#F3F5F2}
+  .psearch-btn:hover{background:#243230}
+  .psearch-btn.alt{background:transparent;color:var(--ink);border-color:var(--rule-hi)}
+  .psearch-btn.alt:hover{border-color:var(--slate)}
+  .psearch-note{font-size:12px;color:var(--ink2);margin-top:8px;line-height:1.45}
+  .phit{display:flex;gap:10px;align-items:flex-start;justify-content:space-between;
+    padding:9px 0;border-top:1px solid var(--rule)}
+  .phit:first-child{border-top:0}
+  .phit-main{min-width:0}
+  .phit-name{font-size:13.5px;font-weight:600;line-height:1.3}
+  .phit-sub{font-size:12px;color:var(--ink2);margin-top:2px;line-height:1.4}
+  .phit button{flex:0 0 auto}
+  .plist{margin-top:10px;max-height:320px;overflow-y:auto}
+  .pattached{margin-top:12px;padding-top:10px;border-top:2px solid var(--mark)}
+  .pattached h4{margin:0 0 6px;font-size:12.5px;font-weight:600}
+  .ptag{display:inline-block;font-size:11px;color:var(--ink2);border:1px solid var(--rule-hi);
+    border-radius:2px;padding:1px 5px;margin-left:6px}
   #printview{display:none}
 
   @media (max-width:900px){.tracks{grid-template-columns:repeat(2,1fr)}.f.third{grid-column:span 3}}
@@ -227,6 +251,8 @@ const dealSection=(key)=>({t:'Deal record',
   d:'Load an existing deal with the ID above, or fill these two in and use Create deal.',f:[
   T('new_dealname','Deal name',{w:'half',hint:'Your convention: Client-Address-Unit'}),
   S('new_dealstage','Opening stage',STAGES[key],{w:'half',hint:'Where the new deal starts'}),
+  {id:'prop_search',label:'Candidate properties',type:'propsearch',
+   hint:'Search the 1,800+ buildings already in HubSpot rather than retyping one'},
 ]});
 
 /* ---------- shared client intake (not HubSpot-mapped — goes to the deal note) ---------- */
@@ -558,7 +584,143 @@ function renderForm(){
   updateCount();
 }
 
+function propWidget(f){
+  const box=el('div','f');
+  box.innerHTML=`<span class="flabel">${esc(f.label)}<span class="hint">${esc(f.hint||'')}</span></span>
+    <div class="psearch">
+      <div class="psearch-row">
+        <input type="text" id="psearch-q" placeholder="Street or building name \u2014 e.g. 5800 E 58th">
+        <button type="button" class="psearch-btn" id="psearch-go">Search</button>
+        <button type="button" class="psearch-btn alt" id="psearch-refresh">Show attached</button>
+      </div>
+      <div class="plist" id="psearch-results"></div>
+      <div class="psearch-note" id="psearch-note">Searches the Property records already in HubSpot. Attaching links the building to this deal as a Candidate Property \u2014 it does not copy it.</div>
+      <div class="pattached" id="psearch-attached" style="display:none"></div>
+    </div>`;
+  setTimeout(()=>wireProp(),0);
+  return box;
+}
+
+function propRow(r,btnLabel,onClick,labels){
+  const bits=[r.street,r.city].filter(Boolean).join(', ');
+  const sf=r.total_rentable_area_gla__sf_?Number(r.total_rentable_area_gla__sf_).toLocaleString()+' SF':'';
+  const extra=[sf,r.submarkets,r.year_built?'Built '+r.year_built:''].filter(Boolean).join('  \u00b7  ');
+  const own=r.owner_landlord?'Owner: '+r.owner_landlord:'';
+  const ten=r.main_tenants?'Tenant: '+r.main_tenants:'';
+  const who=[own,ten].filter(Boolean).join('  \u00b7  ');
+  const tags=(labels||[]).map(l=>`<span class="ptag">${esc(l)}</span>`).join('');
+  const row=el('div','phit');
+  row.innerHTML=`<div class="phit-main">
+      <div class="phit-name">${esc(r.property_name||r.street||'Unnamed property')}${tags}</div>
+      <div class="phit-sub">${esc(bits)}${extra?'<br>'+esc(extra):''}${who?'<br>'+esc(who):''}</div>
+    </div>`;
+  if(btnLabel){
+    const b=el('button','psearch-btn');
+    b.type='button';b.textContent=btnLabel;
+    b.addEventListener('click',()=>onClick(r,b));
+    row.appendChild(b);
+  }
+  return row;
+}
+
+function wireProp(){
+  const q=document.getElementById('psearch-q');
+  if(!q||q.dataset.wired)return;
+  q.dataset.wired='1';
+  const results=document.getElementById('psearch-results');
+  const note=document.getElementById('psearch-note');
+  const attached=document.getElementById('psearch-attached');
+
+  const say=(m)=>{note.textContent=m};
+
+  async function attach(r,btn){
+    const id=dealIdValue();
+    if(!id){alert('Load or create a deal first \u2014 attaching needs a deal to attach to.');return}
+    const o=btn.textContent;btn.textContent='Attaching\u2026';btn.disabled=true;
+    try{
+      const res=await fetch(ENDPOINT+'?action=propattach&dealId='+encodeURIComponent(id),{
+        method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({propertyId:r.id,label:'Candidate Property'})});
+      const d=await res.json().catch(()=>({}));
+      if(!res.ok)throw new Error(d.error||('HTTP '+res.status));
+      btn.textContent='Attached';
+      say('Attached as '+d.label+'.');
+      showAttached();
+    }catch(err){
+      btn.textContent=o;btn.disabled=false;
+      alert('Could not attach that property.\n\n'+err.message);
+    }
+  }
+
+  async function search(){
+    const term=q.value.trim();
+    if(term.length<2){say('Type at least two characters.');return}
+    results.innerHTML='';say('Searching\u2026');
+    try{
+      const res=await fetch(ENDPOINT+'?action=propsearch&q='+encodeURIComponent(term));
+      const d=await res.json().catch(()=>({}));
+      if(!res.ok)throw new Error(d.error||('HTTP '+res.status));
+      if(!d.results.length){
+        say('No match in your Property records. Use Create and attach to add it.');
+      } else {
+        say(d.results.length+' of '+d.total+' match'+(d.total===1?'':'es')+'. Attaching links the building to this deal as a Candidate Property.');
+        d.results.forEach(r=>results.appendChild(propRow(r,'Attach',attach)));
+      }
+      const mk=el('div','phit');
+      mk.innerHTML='<div class="phit-main"><div class="phit-name">Not in the list?</div>'+
+        '<div class="phit-sub">Creates a new Property record and attaches it to this deal.</div></div>';
+      const b=el('button','psearch-btn alt');
+      b.type='button';b.textContent='Create and attach';
+      b.addEventListener('click',()=>createAndAttach(term,b));
+      mk.appendChild(b);
+      results.appendChild(mk);
+    }catch(err){say('Search failed: '+err.message)}
+  }
+
+  async function createAndAttach(term,btn){
+    const id=dealIdValue();
+    if(!id){alert('Load or create a deal first.');return}
+    const street=prompt('Street address for the new property:',term);
+    if(!street)return;
+    const name=prompt('Building or property name (optional):','')||'';
+    const city=prompt('City (optional):','')||'';
+    const o=btn.textContent;btn.textContent='Creating\u2026';btn.disabled=true;
+    try{
+      const res=await fetch(ENDPOINT+'?action=propcreate',{
+        method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({properties:{street:street,property_name:name||street,city:city}})});
+      const d=await res.json().catch(()=>({}));
+      if(!res.ok||!d.id)throw new Error(d.error||('HTTP '+res.status));
+      await attach({id:d.id},{textContent:'',disabled:false});
+      say('Created property '+d.id+' and attached it.');
+      showAttached();
+    }catch(err){
+      alert('Could not create that property.\n\n'+err.message);
+    }finally{btn.textContent=o;btn.disabled=false}
+  }
+
+  async function showAttached(){
+    const id=dealIdValue();
+    if(!id){attached.style.display='none';return}
+    try{
+      const res=await fetch(ENDPOINT+'?action=proplist&dealId='+encodeURIComponent(id));
+      const d=await res.json().catch(()=>({}));
+      if(!res.ok)throw new Error(d.error||('HTTP '+res.status));
+      if(!d.results.length){attached.style.display='none';return}
+      attached.style.display='block';
+      attached.innerHTML='<h4>Attached to this deal</h4>';
+      d.results.forEach(r=>attached.appendChild(propRow(r,null,null,r.labels)));
+    }catch(err){attached.style.display='none'}
+  }
+
+  document.getElementById('psearch-go').addEventListener('click',search);
+  document.getElementById('psearch-refresh').addEventListener('click',showAttached);
+  q.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();search()}});
+  showAttached();
+}
+
 function field(f){
+  if(f.type==='propsearch')return propWidget(f);
   const w=f.w==='half'?' half':f.w==='third'?' third':'';
   const box=el('div','f'+w);
   const tag=f.hs?`<span class="hsname">${esc(f.hs)}</span>`:'';
@@ -608,7 +770,7 @@ function set(id,val){
   updateCount();
 }
 
-function allFields(){return sectionsFor(state.track).flatMap(s=>s.f)}
+function allFields(){return sectionsFor(state.track).flatMap(s=>s.f).filter(f=>f.type!=='propsearch')}
 
 function updateCount(){
   const c=document.getElementById('count');
@@ -644,7 +806,7 @@ function buildSummary(){
   const h=header();
   const out=[`${h.title} — intake`,h.line,''];
   sectionsFor(state.track).forEach(sec=>{
-    const rows=sec.f.filter(f=>state.values[f.id]!==undefined);
+    const rows=sec.f.filter(f=>f.type!=='propsearch'&&state.values[f.id]!==undefined);
     if(!rows.length)return;
     out.push(sec.t.toUpperCase(),'');
     rows.forEach(f=>out.push(`${f.label}: ${displayVal(f)}`));
@@ -691,7 +853,7 @@ function buildPrint(){
   const full=state.printFull;
   let html=`<h1>${esc(h.title)}</h1><div class="ptrack">${esc(h.line)}</div>${metaBlock()}`;
   sectionsFor(state.track).forEach(sec=>{
-    const rows=full?sec.f:sec.f.filter(f=>state.values[f.id]!==undefined);
+    const rows=(full?sec.f:sec.f).filter(f=>f.type!=='propsearch'&&(full||state.values[f.id]!==undefined));
     if(!rows.length)return;
     html+=`<h2>${esc(sec.t)}</h2>`;
     if(full&&sec.d)html+=`<p class="sd">${esc(sec.d)}</p>`;
