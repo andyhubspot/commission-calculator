@@ -1502,6 +1502,7 @@ input[type=range] {
     <button class="btn" id="btn-print" type="button">Print / PDF</button>
     <button class="btn" id="btn-json" type="button">Copy payload</button>
     <button class="btn" id="btn-load" type="button">Load deal</button>
+    <button class="btn" id="btn-create" type="button">Create deal</button>
     <button class="btn" id="btn-copy" type="button">Copy notes</button>
     <button class="btn primary" id="btn-save" type="button">Save to HubSpot</button>
   </div>
@@ -3647,6 +3648,30 @@ const LIFECYCLE=[{v:'subscriber',l:'Subscriber'},{v:'lead',l:'Lead'},{v:'3704642
   {v:'salesqualifiedlead',l:'SQL'},{v:'opportunity',l:'Opportunity'},{v:'customer',l:'Customer'},
   {v:'3704642238',l:'Evangelist'},{v:'3263390415',l:'Other'}];
 
+/* ---------- pipelines and stages, live from the portal ---------- */
+const PIPELINE={tenant:'2011043568',landlord:'2010984134',seller:'2011005678',buyer:'2017171136'};
+const STAGES={
+  tenant:[{v:'3325856456',l:'New Opportunity-Meeting'},{v:'3179328243',l:'Market Survey'},
+    {v:'3325505249',l:'Spaces Identified & Touring'},{v:'3179328245',l:'Shortlist / Proposals'},
+    {v:'3179328246',l:'LOI/RFP Submitted'},{v:'3181670090',l:'Lease/Due Diligence'},
+    {v:'3495056095',l:'Lease Out for Signature'},{v:'3782712050',l:'On Ice'}],
+  landlord:[{v:'3179328247',l:'Appointment Scheduled'},{v:'3179328248',l:'Qualified To Lease'},
+    {v:'3179328249',l:'Presentation Scheduled'},{v:'3179255521',l:'Marketing Active'},
+    {v:'3179255522',l:'Showings'},{v:'3179255523',l:'RFP Received'},
+    {v:'3563808480',l:'Lease Negotiation'},{v:'3782701770',l:'On Ice'}],
+  seller:[{v:'3179255542',l:'Listing & Prep'},{v:'3179255543',l:'Marketing Active'},
+    {v:'3179255544',l:'LOI/Offer Negotiation'},{v:'3179255545',l:'Under Contract (Due Diligence)'},
+    {v:'3179256506',l:'Hard/Pre-Close'},{v:'3783652082',l:'On Ice'}],
+  buyer:[{v:'3187754743',l:'Discovery & Criteria Defined'},{v:'3187754744',l:'Market Search & Tours'},
+    {v:'3187754745',l:'LOI/Offer Negotiation'},{v:'3187755706',l:'Under Contract (Due Diligence)'},
+    {v:'3187755707',l:'Hard/Pre-Close'},{v:'3783352047',l:'On Ice'}]
+};
+const dealSection=(key)=>({t:'Deal record',
+  d:'Load an existing deal with the ID above, or fill these two in and use Create deal.',f:[
+  T('new_dealname','Deal name',{w:'half',hint:'Your convention: Client-Address-Unit'}),
+  S('new_dealstage','Opening stage',STAGES[key],{w:'half',hint:'Where the new deal starts'}),
+]});
+
 /* ---------- shared client intake (not HubSpot-mapped — goes to the deal note) ---------- */
 const CORE=[
   {t:'Client and contacts',d:'Who the client is and who actually makes the call.',f:[
@@ -3927,11 +3952,11 @@ const CRM={t:'CRM handoff',d:'Deal Type writes to the deal. The contact and comp
 
 /* ---------- tracks ---------- */
 const TRACKS={
-  tenant:{name:'Tenant Rep',sub:'Lease — search side',pipeline:'Tenant Rep',sections:[...CORE,REQUIREMENTS,Q_TENANT,Q_TENANT_DEAL,CRM]},
-  landlord:{name:'Landlord Rep',sub:'Lease — marketing side',pipeline:'Landlord Rep',sections:[...CORE,PROPERTY_DETAILS,Q_LANDLORD,CRM]},
-  seller:{name:'Seller Rep',sub:'Disposition',pipeline:'Seller Rep',sections:[...CORE,PROPERTY_DETAILS,Q_SELLER,CRM]},
-  buyer_user:{name:'Buyer Rep — owner-user',sub:'Acquisition, business buying its building',pipeline:'Buyer Rep',sections:[...CORE,REQUIREMENTS,Q_BUYER_USER,Q_BUYER_COMMON,CRM]},
-  buyer_inv:{name:'Buyer Rep — investor',sub:'Acquisition for return',pipeline:'Buyer Rep',sections:[...CORE,REQUIREMENTS,Q_BUYER_INV,Q_BUYER_COMMON,CRM]},
+  tenant:{name:'Tenant Rep',sub:'Lease — search side',pipeline:'Tenant Rep',pipe:'tenant',sections:[dealSection('tenant'),...CORE,REQUIREMENTS,Q_TENANT,Q_TENANT_DEAL,CRM]},
+  landlord:{name:'Landlord Rep',sub:'Lease — marketing side',pipeline:'Landlord Rep',pipe:'landlord',sections:[dealSection('landlord'),...CORE,PROPERTY_DETAILS,Q_LANDLORD,CRM]},
+  seller:{name:'Seller Rep',sub:'Disposition',pipeline:'Seller Rep',pipe:'seller',sections:[dealSection('seller'),...CORE,PROPERTY_DETAILS,Q_SELLER,CRM]},
+  buyer_user:{name:'Buyer Rep — owner-user',sub:'Acquisition, business buying its building',pipeline:'Buyer Rep',pipe:'buyer',sections:[dealSection('buyer'),...CORE,REQUIREMENTS,Q_BUYER_USER,Q_BUYER_COMMON,CRM]},
+  buyer_inv:{name:'Buyer Rep — investor',sub:'Acquisition for return',pipeline:'Buyer Rep',pipe:'buyer',sections:[dealSection('buyer'),...CORE,REQUIREMENTS,Q_BUYER_INV,Q_BUYER_COMMON,CRM]},
 };
 
 /* ---------- render ---------- */
@@ -4158,6 +4183,7 @@ document.getElementById('btn-clear').addEventListener('click',()=>{
 const ENDPOINT='/.netlify/functions/hubspot';
 const dealIdEl=()=>document.getElementById('globalDealId');
 const dealNameEl=()=>document.getElementById('globalDealName');
+function dealIdValue(){const e=dealIdEl();return e?e.value.trim():'';}
 
 function flash(btn,msg,ms=2200){const o=btn.textContent;btn.textContent=msg;setTimeout(()=>btn.textContent=o,ms)}
 
@@ -4189,6 +4215,55 @@ document.getElementById('btn-load').addEventListener('click',async e=>{
     flash(btn,'Load failed');
     console.error(err);
     alert('Could not load that deal.\n\n'+err.message);
+  }
+});
+
+function setDealId(v){const e=dealIdEl(); if(e)e.value=v;}
+
+document.getElementById('btn-create').addEventListener('click',async e=>{
+  if(!guard())return;
+  const existing=(dealIdValue()||'').trim();
+  if(existing&&!confirm('Deal '+existing+' is already loaded. Create a separate new deal anyway?'))return;
+  const name=(state.values.new_dealname||'').trim();
+  const stage=state.values.new_dealstage;
+  if(!name){alert('Give the deal a name first \u2014 it is the first field on the form.');return}
+  if(!stage){alert('Pick an opening stage first \u2014 it is next to the deal name.');return}
+  const tr=TRACKS[state.track];
+  const payload=JSON.parse(buildPayload());
+  const props=Object.assign({},payload.properties,{
+    dealname:name, pipeline:PIPELINE[tr.pipe], dealstage:stage
+  });
+  const stageLabel=(STAGES[tr.pipe].find(o=>o.v===stage)||{}).l||stage;
+  const n=Object.keys(props).length-3;
+  if(!confirm('Create "'+name+'" in the '+tr.pipeline+' pipeline at '+stageLabel+
+              ', with '+n+' field'+(n===1?'':'s')+' filled in?'))return;
+  const btn=e.currentTarget;
+  flash(btn,'Creating\u2026',60000);
+  try{
+    const r=await fetch(ENDPOINT+'?action=create',{
+      method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({properties:props})
+    });
+    const d=await r.json().catch(()=>({}));
+    if(!r.ok||!d.id)throw new Error(d.error||('HTTP '+r.status));
+    setDealId(d.id);
+    state.noteId=null;
+    flash(btn,'Created');
+    // attach the intake as the first note on the new deal
+    try{
+      const nt=await fetch(ENDPOINT+'?dealId='+encodeURIComponent(d.id)+'&action=report',{
+        method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({noteBody:buildSummary().replace(/\n/g,'<br>')})
+      });
+      const nd=await nt.json().catch(()=>({}));
+      if(nt.ok&&nd.noteId)state.noteId=nd.noteId;
+    }catch(err){/* the deal exists; the note is a bonus */}
+    if(typeof loadGlobalDeal==='function')loadGlobalDeal();
+    alert('Created deal '+d.id+'. It is now loaded, so Save to HubSpot will update it rather than create another.');
+  }catch(err){
+    flash(btn,'Create failed');
+    console.error(err);
+    alert('Could not create the deal.\n\n'+err.message);
   }
 });
 

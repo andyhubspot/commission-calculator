@@ -27,7 +27,33 @@ exports.handler = async (event) => {
  
   const dealId = event.queryStringParameters && event.queryStringParameters.dealId;
   const props = event.queryStringParameters && event.queryStringParameters.properties;
- 
+  const action = event.queryStringParameters && event.queryStringParameters.action;
+
+  // ── Create a new deal from the intake form ──
+  // POST ?action=create   body: { properties }   -> { id, dealname }
+  // Runs before the dealId check: a new deal has no id yet.
+  if (action === 'create' && event.httpMethod === 'POST') {
+    const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type', 'Content-Type': 'application/json' };
+    const reply = (statusCode, obj) => ({ statusCode, headers: cors, body: JSON.stringify(obj) });
+    let input;
+    try { input = JSON.parse(event.body || '{}'); } catch (e) { return reply(400, { error: 'Invalid request body' }); }
+    const properties = input.properties || {};
+    if (!properties.dealname) return reply(400, { error: 'A deal name is required to create a deal.' });
+    if (!properties.pipeline || !properties.dealstage) return reply(400, { error: 'A pipeline and an opening stage are required.' });
+    try {
+      const r = await fetch('https://api.hubapi.com/crm/v3/objects/deals', {
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ properties })
+      });
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok || !data.id) return reply(r.status || 500, { error: data.message || 'Could not create the deal in HubSpot' });
+      return reply(200, { id: String(data.id), dealname: properties.dealname });
+    } catch (err) {
+      return reply(500, { error: err.message });
+    }
+  }
+
   if (!dealId) {
     return {
       statusCode: 400,
@@ -38,7 +64,6 @@ exports.handler = async (event) => {
  
   // ── Save a report to the deal: a note on the timeline with a Word file attached ──
   // POST ?dealId=…&action=report  body: { noteId, noteBody, fileName, fileBase64 }
-  const action = event.queryStringParameters && event.queryStringParameters.action;
   if (action === 'report' && event.httpMethod === 'POST') {
     const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type', 'Content-Type': 'application/json' };
     const reply = (statusCode, obj) => ({ statusCode, headers: cors, body: JSON.stringify(obj) });
