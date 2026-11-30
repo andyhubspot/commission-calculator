@@ -178,6 +178,32 @@ const LEASE_TYPE=['NNN','Gross','Modified Gross'];
 const LOAN_TYPE=['Conventional','SBA','CMBS','Cash','Bridge'];
 const CO_MARKETS=['Denver','Colorado Springs','Aurora','Arvada','Centennial','Thornton','Westminster','Boulder','Fort Collins','Greeley','Pueblo'];
 
+/* ---------- enumeration values pulled live from the portal ---------- */
+const TI_DELIVERY=['As-Is','Warm Shell','Cold Shell','White Box','Turnkey'];
+const ESC_FREQ=['Annual','Every 2 Years','Other'];
+const CONSENT=['Permitted','Landlord Consent Required','Not Permitted'];
+const FREE_RENT_TYPE=['Full','Partial','Base Only'];
+const ROFR=['ROFR','ROFO','None'];
+const RENEWAL_RENT=['FMV','Fixed %','CPI'];
+const GUARANTOR=['Personal','Corporate','None'];
+const ESC_TYPE=['Fixed %','CPI','Flat Amount','None'];
+const REFERRAL_TYPE=['Direct','None','Inbound JLL Referral','Internal JLL Referral','External Referral'];
+const DEALTYPE=['New Lease','Renewal','Extension','Blend and Extend','Expansion','Contraction',
+  'Relocation','Sublease','Assignment','Early Termination','Disposition','Acquisition',
+  'Sale-Leaseback','Build to Suit'];
+const PARTY_TYPE=[{v:'Owner',l:'Owner User'},{v:'Investor',l:'Investor'},{v:'Tenant',l:'Tenant'},
+  {v:'Landlord',l:'Landlord'},{v:'Developer',l:'Developer'},{v:'Vendor',l:'Vendor'},
+  {v:'Broker',l:'Broker'},{v:'Lender',l:'Lender'},{v:'Attorney',l:'Attorney'},
+  {v:'Property Manager',l:'Property Manager'},{v:'Consultant',l:'Consultant'},
+  {v:'Other',l:'Other'},{v:'Unknown',l:'Unknown'}];
+const LEAD_STATUS=[{v:'NEW',l:'New'},{v:'Open',l:'Open'},{v:'ATTEMPTED_TO_CONTACT',l:'Attempted to Contact'},
+  {v:'CONNECTED',l:'Connected'},{v:'In Progress',l:'In Progress'},{v:'OPEN_DEAL',l:'Open Deal'},
+  {v:'Active Customer',l:'Active Customer'},{v:'Past Customer',l:'Past Customer'},
+  {v:'Bad Timing',l:'Bad Timing'},{v:'UNQUALIFIED',l:'Unqualified'},{v:'Other',l:'Other'}];
+const LIFECYCLE=[{v:'subscriber',l:'Subscriber'},{v:'lead',l:'Lead'},{v:'3704642237',l:'MQL'},
+  {v:'salesqualifiedlead',l:'SQL'},{v:'opportunity',l:'Opportunity'},{v:'customer',l:'Customer'},
+  {v:'3704642238',l:'Evangelist'},{v:'3263390415',l:'Other'}];
+
 /* ---------- shared client intake (not HubSpot-mapped — goes to the deal note) ---------- */
 const CORE=[
   {t:'Client and contacts',d:'Who the client is and who actually makes the call.',f:[
@@ -196,6 +222,7 @@ const CORE=[
     T('e_fee','Fee structure agreed',{w:'third'}),
     YN('e_otherbroker','Any other broker involved?',{w:'half'}),
     YN('e_conflict','JLL conflict to check?',{w:'half',hint:'Existing relationship, competing assignment, related party'}),
+    hs(S('referral_type','Referral Type',REFERRAL_TYPE,{w:'half',hint:'How the deal came in'})),
     A('e_detail','Prior listings, agreements, or conflicts to note',{}),
   ]},
   {t:'Working relationship',d:'How they want to be handled and how you will be judged.',f:[
@@ -294,13 +321,16 @@ const Q_TENANT_DEAL={t:'Current lease and deal terms',d:'Critical dates and econ
   hs(D('renewal_notice_deadline','Renewal Notice Deadline',{w:'third'})),
   hs(N('renewal_options_number','Renewal Options (number)',{w:'third'})),
   hs(D('termination_option_date','Termination Option Date',{w:'third'})),
-  hs(T('rofrrofo','ROFR / ROFO',{w:'third'})),
-  hs(T('expansion_option','Expansion Option',{w:'third'})),
-  hs(T('sublease_rights','Sublease Rights',{w:'third'})),
+  hs(S('rofrrofo','ROFR / ROFO',ROFR,{w:'third'})),
+  hs(S('assignment_rights','Assignment Rights',CONSENT,{w:'third'})),
+  hs(S('renewal_rent_type','Renewal Rent Type',RENEWAL_RENT,{w:'third'})),
+  hs(S('ti_delivery_condition','TI Delivery Condition',TI_DELIVERY,{w:'third'})),
+  hs(B('expansion_option','Expansion Option',{w:'third'})),
+  hs(S('sublease_rights','Sublease Rights',CONSENT,{w:'third'})),
   hs(N('ti_allowances_psf','TI Allowances PSF',{w:'third',hint:'What they need'})),
   hs(N('free_rent_months','Free Rent Months',{w:'third'})),
   hs(T('security_deposit','Security Deposit',{w:'third'})),
-  hs(T('guarantor_type','Guarantor Type',{w:'third'})),
+  hs(S('guarantor_type','Guarantor Type',GUARANTOR,{w:'third'})),
   hs(T('tenant_legal_entity','Tenant Legal Entity',{w:'third'})),
   S('q_credit','Credit profile',['Public company','Private with audited financials','Private — reviewed or compiled','Startup or thin file','PG likely required'],{w:'third'}),
   S('q_driver','Primary driver',['Expansion','Contraction','Cost reduction','Lease expiration','Consolidation','New market entry','Landlord problem','Functional obsolescence'],{w:'half'}),
@@ -321,12 +351,14 @@ const Q_LANDLORD={t:'Mandate and leasing authority',d:'What you can quote withou
   hs(S('lease_type','Lease Type',LEASE_TYPE,{w:'third'})),
   hs(N('nnn_expenses_psf','NNN Expenses PSF',{w:'third'})),
   hs(N('rent_escalation','Rent Escalation %',{w:'third'})),
-  hs(T('rent_escalation_type','Rent Escalation Type',{w:'third'})),
+  hs(S('rent_escalation_type','Rent Escalation Type',ESC_TYPE,{w:'third'})),
+  hs(S('escalation_frequency','Escalation Frequency',ESC_FREQ,{w:'third'})),
+  hs(S('ti_delivery_condition','TI Delivery Condition',TI_DELIVERY,{w:'third'})),
   hs(N('ti_allowances_psf','TI Allowances PSF',{w:'third',hint:'Your authority'})),
   hs(N('free_rent_months','Free Rent Months',{w:'third',hint:'Your authority'})),
-  hs(T('free_rent_type','Free Rent Type',{w:'third'})),
+  hs(S('free_rent_type','Free Rent Type',FREE_RENT_TYPE,{w:'third'})),
   hs(T('security_deposit','Security Deposit',{w:'third'})),
-  hs(T('guarantor_type','Guarantor Type',{w:'third'})),
+  hs(S('guarantor_type','Guarantor Type',GUARANTOR,{w:'third'})),
   hs(D('possession_date','Possession Date',{w:'third'})),
   hs(T('lockbox_numberlocation','Lockbox Number/Location',{w:'third'})),
   T('q_floor','Rate floor before it goes to ownership',{w:'half'}),
@@ -348,7 +380,7 @@ const Q_SELLER={t:'Disposition terms',d:'',f:[
   hs(N('cap_rate','Cap Rate',{w:'third'})),
   hs(D('possession_date','Possession Date',{w:'third'})),
   hs(T('title_company','Title Company',{w:'third'})),
-  hs(T('survey_required','Survey Required',{w:'third'})),
+  hs(B('survey_required','Survey Required',{w:'third'})),
   A('q_how','How did they arrive at that price?',{hint:'Appraisal, comp they heard about, what they need to net, unsolicited offer'}),
   A('q_why','Why sell, and why now',{}),
   T('q_purchdate','Purchase date',{w:'third'}),
@@ -389,9 +421,9 @@ const Q_BUYER_COMMON={t:'Transaction terms',d:'',f:[
   hs(N('earnest_money_deposit','Earnest Money Deposit',{w:'third'})),
   hs(N('due_dilligence_period_days','Due Diligence Period (days)',{w:'third'})),
   hs(T('title_company','Title Company',{w:'third'})),
-  hs(T('financing_contingency','Financing Contingency',{w:'third'})),
-  hs(T('inspection_contingency','Inspection Contingency',{w:'third'})),
-  hs(T('environmental_contingency','Environmental Contingency',{w:'third'})),
+  hs(B('financing_contingency','Financing Contingency',{w:'third'})),
+  hs(B('inspection_contingency','Inspection Contingency',{w:'third'})),
+  hs(B('environmental_contingency','Environmental Contingency',{w:'third'})),
   hs(D('closing_date','Closing Date',{w:'third'})),
   YN('q_pof','Proof of funds available?',{w:'third'}),
   A('q_seen','Buildings already seen',{hint:'Get this in writing — protects the fee'}),
@@ -440,12 +472,13 @@ const Q_BUYER_INV={t:'Investor / developer qualification',d:'Qualify before you 
   A('q_lost','Deals chased and lost',{hint:'What they bid, what it traded for — tells you what they will actually pay'}),
 ]};
 
-const CRM={t:'CRM handoff',d:'Match these to the enumeration values in your portal.',f:[
-  T('crm_contact_type','contact_type_new',{w:'third'}),
-  T('crm_company_type','company_type_new',{w:'third'}),
-  T('crm_potential','client_potential_new',{w:'third'}),
-  S('crm_lifecycle','lifecyclestage',['Subscriber','Lead','Marketing qualified lead','Sales qualified lead','Opportunity','Customer','Evangelist','Other'],{w:'half'}),
-  S('crm_leadstatus','hs_lead_status',['New','Open','In progress','Open deal','Unqualified','Attempted to contact','Connected','Bad timing'],{w:'half'}),
+const CRM={t:'CRM handoff',d:'Deal Type writes to the deal. The contact and company values below print and go into the deal note \u2014 set them on those records.',f:[
+  hs(S('dealtype','Deal Type',DEALTYPE,{w:'half'})),
+  S('crm_contact_type','Contact Type',PARTY_TYPE,{w:'third',hint:'contact_type_new'}),
+  S('crm_company_type','Company Type',PARTY_TYPE,{w:'third',hint:'company_type_new'}),
+  S('crm_potential','Client Potential',[{v:'true',l:'Yes'},{v:'false',l:'No'}],{w:'third',hint:'client_potential_new'}),
+  S('crm_lifecycle','Lifecycle Stage',LIFECYCLE,{w:'third',hint:'lifecyclestage'}),
+  S('crm_leadstatus','Lead Status',LEAD_STATUS,{w:'third',hint:'hs_lead_status'}),
   A('crm_next','Next actions and owner',{hint:'Tasks to create, sequence to enroll, documents to send'}),
 ]};
 
